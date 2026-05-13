@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>取外卖抽签</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f5f4f0;
+      color: #2c2c2a;
+      min-height: 100vh;
+      padding: 2rem 1rem 3rem;
+    }
+    .container { width: 100%; max-width: 520px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 1.75rem; }
+    header .icon { font-size: 44px; margin-bottom: 8px; }
+    header h1 { font-size: 24px; font-weight: 500; }
+    header p { font-size: 13px; color: #888780; margin-top: 4px; }
+
+    .card {
+      background: #fff;
+      border: 0.5px solid rgba(0,0,0,0.12);
+      border-radius: 14px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+    .card-title {
+      font-size: 12px; font-weight: 500; color: #888780;
+      letter-spacing: .5px; text-transform: uppercase; margin-bottom: 12px;
+    }
+    .input-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    input[type="text"] {
+      flex: 1; padding: 9px 12px; font-size: 14px;
+      border: 0.5px solid rgba(0,0,0,0.18); border-radius: 8px;
+      outline: none; background: #fff; color: #2c2c2a;
+      transition: border-color .15s; font-family: inherit;
+    }
+    input[type="text"]:focus { border-color: #534AB7; }
+    input[type="text"].error { border-color: #E24B4A; animation: shake .3s ease; }
+    @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+
+    .btn {
+      padding: 9px 16px; font-size: 14px; font-weight: 500;
+      border-radius: 8px; border: 0.5px solid rgba(0,0,0,0.18);
+      background: #fff; cursor: pointer; font-family: inherit;
+      color: #2c2c2a; transition: background .15s; white-space: nowrap;
+    }
+    .btn:hover { background: #f1efe8; }
+    .btn-danger { border-color: rgba(226,75,74,.4); color: #A32D2D; }
+    .btn-danger:hover { background: #FCEBEB; }
+
+    .tag-list { display: flex; flex-wrap: wrap; gap: 6px; min-height: 36px; align-items: flex-start; }
+    .tag {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 11px; background: #f1efe8;
+      border: 0.5px solid rgba(0,0,0,0.1); border-radius: 20px;
+      font-size: 13px; animation: pop .15s ease;
+    }
+    @keyframes pop { from{transform:scale(.8);opacity:0} to{transform:scale(1);opacity:1} }
+    .tag-del {
+      cursor: pointer; font-size: 11px; color: #888780;
+      line-height: 1; padding: 1px; border-radius: 50%;
+      transition: background .1s, color .1s;
+    }
+    .tag-del:hover { background: #f09595; color: #fff; }
+    .tag-hint { font-size: 13px; color: #b4b2a9; line-height: 36px; }
+    .count-row { margin-top: 8px; font-size: 12px; color: #b4b2a9; text-align: right; }
+
+    .btn-draw {
+      width: 100%; padding: 14px; font-size: 16px; font-weight: 500;
+      border-radius: 12px; background: #534AB7; color: #fff;
+      border: none; cursor: pointer; letter-spacing: 1.5px;
+      transition: opacity .15s, transform .1s; font-family: inherit;
+      margin-bottom: 1rem;
+    }
+    .btn-draw:hover:not(:disabled) { opacity: .9; transform: translateY(-1px); }
+    .btn-draw:active:not(:disabled) { transform: translateY(0); }
+    .btn-draw:disabled { opacity: .35; cursor: not-allowed; }
+
+    .result-card {
+      background: #fff; border: 0.5px solid rgba(0,0,0,0.12);
+      border-radius: 14px; padding: 2rem 1.5rem; text-align: center;
+      display: none; animation: slideIn .25s ease; margin-bottom: 1rem;
+    }
+    @keyframes slideIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+    .result-emoji { font-size: 40px; margin-bottom: 12px; }
+    .result-label { font-size: 13px; color: #888780; margin-bottom: 10px; }
+    .result-name {
+      font-size: 46px; font-weight: 500; color: #534AB7;
+      min-height: 60px; letter-spacing: 2px;
+    }
+    .result-name.rolling { animation: flicker .07s linear infinite; }
+    @keyframes flicker { 0%,100%{opacity:1} 50%{opacity:.25} }
+    .result-badge {
+      display: inline-block; margin-top: 10px; padding: 4px 14px;
+      border-radius: 20px; font-size: 12px;
+      background: #EEEDFE; color: #534AB7; border: 0.5px solid #AFA9EC;
+    }
+    .result-badge:empty { display: none; }
+    .btn-again {
+      margin-top: 16px; padding: 8px 22px; font-size: 13px;
+      border-radius: 8px; background: transparent;
+      border: 0.5px solid rgba(0,0,0,0.18); cursor: pointer;
+      font-family: inherit; color: #2c2c2a; transition: background .15s;
+    }
+    .btn-again:hover { background: #f1efe8; }
+
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px;
+    }
+    .stat-item {
+      background: #f5f4f0; border-radius: 10px; padding: 10px 12px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .stat-name { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .stat-count { font-size: 22px; font-weight: 500; color: #534AB7; line-height: 1; }
+    .stat-label { font-size: 11px; color: #888780; }
+    .stat-bar-wrap { height: 3px; background: #e0deda; border-radius: 2px; margin-top: 4px; }
+    .stat-bar { height: 3px; background: #534AB7; border-radius: 2px; transition: width .4s ease; }
+
+    .history-list { list-style: none; font-size: 13px; color: #5f5e5a; }
+    .history-list li {
+      padding: 6px 0; border-bottom: 0.5px solid rgba(0,0,0,0.06);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .history-list li:last-child { border-bottom: none; }
+    .history-time { color: #b4b2a9; font-size: 12px; }
+    .history-badge {
+      font-size: 11px; padding: 2px 8px; border-radius: 10px;
+      background: #EEEDFE; color: #534AB7;
+    }
+
+    .loading { text-align: center; padding: 20px; color: #b4b2a9; font-size: 13px; }
+    .error-msg { color: #A32D2D; font-size: 13px; text-align: center; padding: 8px; }
+
+    footer { margin-top: 2rem; font-size: 12px; color: #b4b2a9; text-align: center; }
+    .tab-bar { display: flex; gap: 4px; margin-bottom: 12px; }
+    .tab {
+      padding: 5px 14px; font-size: 13px; border-radius: 20px;
+      border: 0.5px solid rgba(0,0,0,0.12); cursor: pointer;
+      background: transparent; font-family: inherit; color: #888780;
+      transition: all .15s;
+    }
+    .tab.active { background: #EEEDFE; color: #534AB7; border-color: #AFA9EC; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="icon">🍱</div>
+      <h1>取外卖抽签</h1>
+      <p>随机决定今天谁去取外卖，次次有据可查</p>
+    </header>
+
+    <!-- 名单管理 -->
+    <div class="card">
+      <p class="card-title">参与者名单</p>
+      <div class="input-row">
+        <input type="text" id="nameInput" placeholder="输入名字，回车添加" maxlength="12" autocomplete="off" />
+        <button class="btn" onclick="addName()">添加</button>
+      </div>
+      <div class="tag-list" id="nameList">
+        <span class="tag-hint">加载中…</span>
+      </div>
+      <p class="count-row" id="countRow"></p>
+    </div>
+
+    <!-- 抽签按钮 -->
+    <button class="btn-draw" id="drawBtn" onclick="startDraw()" disabled>开始抽签</button>
+
+    <!-- 结果展示 -->
+    <div class="result-card" id="resultCard">
+      <div class="result-emoji">🎯</div>
+      <p class="result-label">今天去取外卖的人是</p>
+      <div class="result-name" id="resultName"></div>
+      <div class="result-badge" id="resultBadge"></div>
+      <br>
+      <button class="btn-again" onclick="startDraw()">再抽一次</button>
+    </div>
+
+    <!-- 统计 & 历史 切换 -->
+    <div class="card" id="bottomCard" style="display:none">
+      <div class="tab-bar">
+        <button class="tab active" onclick="switchTab('stats')" id="tab-stats">被选中次数</button>
+        <button class="tab" onclick="switchTab('history')" id="tab-history">抽签历史</button>
+      </div>
+      <div id="panel-stats">
+        <div class="stats-grid" id="statsGrid"></div>
+      </div>
+      <div id="panel-history" style="display:none">
+        <ul class="history-list" id="historyList"></ul>
+      </div>
+    </div>
+
+    <footer>数据实时同步 · 所有人共享同一名单和统计</footer>
+  </div>
+
+  <script>
+    let names = [];
+    let stats = {};
+    let history = [];
+    let rolling = false;
+
+    const nameInput = document.getElementById('nameInput');
+    const nameListEl = document.getElementById('nameList');
+    const countRow = document.getElementById('countRow');
+    const drawBtn = document.getElementById('drawBtn');
+    const resultCard = document.getElementById('resultCard');
+    const resultNameEl = document.getElementById('resultName');
+    const resultBadge = document.getElementById('resultBadge');
+    const bottomCard = document.getElementById('bottomCard');
+    const statsGrid = document.getElementById('statsGrid');
+    const historyList = document.getElementById('historyList');
+
+    nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') addName(); });
+
+    async function loadData() {
+      try {
+        const res = await fetch('/api/data');
+        const data = await res.json();
+        names = data.names || [];
+        stats = data.stats || {};
+        history = data.history || [];
+        renderAll();
+      } catch(e) {
+        nameListEl.innerHTML = '<span class="error-msg">加载失败，请刷新重试</span>';
+      }
+    }
+
+    async function addName() {
+      const val = nameInput.value.trim();
+      if (!val) return;
+      if (names.includes(val)) {
+        nameInput.classList.add('error');
+        nameInput.select();
+        setTimeout(() => nameInput.classList.remove('error'), 700);
+        return;
+      }
+      nameInput.value = '';
+      const res = await fetch('/api/names', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ name: val })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        names = data.names;
+        stats = data.stats;
+        renderAll();
+      }
+    }
+
+    async function removeName(n) {
+      const res = await fetch('/api/names/' + encodeURIComponent(n), { method: 'DELETE' });
+      if (res.ok) {
+        const data = await res.json();
+        names = data.names;
+        stats = data.stats;
+        renderAll();
+      }
+    }
+
+    function renderAll() {
+      renderNames();
+      renderStats();
+      renderHistory();
+    }
+
+    function renderNames() {
+      if (names.length === 0) {
+        nameListEl.innerHTML = '<span class="tag-hint">还没有参与者，快来添加吧~</span>';
+        countRow.textContent = '';
+        drawBtn.disabled = true;
+        return;
+      }
+      nameListEl.innerHTML = names.map(n =>
+        `<span class="tag">${esc(n)}<span class="tag-del" onclick="removeName(${JSON.stringify(n)})">✕</span></span>`
+      ).join('');
+      countRow.textContent = `共 ${names.length} 位参与者`;
+      drawBtn.disabled = false;
+    }
+
+    function renderStats() {
+      if (Object.keys(stats).length === 0) return;
+      const maxCount = Math.max(...Object.values(stats), 1);
+      statsGrid.innerHTML = Object.entries(stats)
+        .sort((a,b) => b[1] - a[1])
+        .map(([name, count]) => `
+          <div class="stat-item">
+            <div class="stat-name" title="${esc(name)}">${esc(name)}</div>
+            <div class="stat-count">${count}</div>
+            <div class="stat-label">次</div>
+            <div class="stat-bar-wrap"><div class="stat-bar" style="width:${Math.round(count/maxCount*100)}%"></div></div>
+          </div>
+        `).join('');
+    }
+
+    function renderHistory() {
+      if (history.length === 0) return;
+      historyList.innerHTML = history.slice(0,15).map(h =>
+        `<li>
+          <span>${esc(h.name)}</span>
+          <span style="display:flex;align-items:center;gap:8px">
+            <span class="history-badge">第 ${h.count} 次</span>
+            <span class="history-time">${h.time}</span>
+          </span>
+        </li>`
+      ).join('');
+    }
+
+    function switchTab(tab) {
+      document.getElementById('tab-stats').classList.toggle('active', tab === 'stats');
+      document.getElementById('tab-history').classList.toggle('active', tab === 'history');
+      document.getElementById('panel-stats').style.display = tab === 'stats' ? '' : 'none';
+      document.getElementById('panel-history').style.display = tab === 'history' ? '' : 'none';
+    }
+
+    async function startDraw() {
+      if (rolling || names.length === 0) return;
+      rolling = true;
+      drawBtn.disabled = true;
+      resultCard.style.display = 'block';
+      resultBadge.textContent = '';
+      resultNameEl.classList.add('rolling');
+
+      const steps = 22 + Math.floor(Math.random() * 12);
+      let i = 0;
+      const iv = setInterval(async () => {
+        resultNameEl.textContent = names[Math.floor(Math.random() * names.length)];
+        i++;
+        if (i >= steps) {
+          clearInterval(iv);
+          try {
+            const res = await fetch('/api/draw', { method: 'POST' });
+            const data = await res.json();
+            resultNameEl.textContent = data.winner;
+            resultNameEl.classList.remove('rolling');
+            resultBadge.textContent = `恭喜（？）被选中，这是他/她第 ${data.count} 次中签！`;
+            names = data.names;
+            stats = data.stats;
+            history = data.history;
+            renderStats();
+            renderHistory();
+            bottomCard.style.display = '';
+          } catch(e) {
+            const winner = names[Math.floor(Math.random() * names.length)];
+            resultNameEl.textContent = winner;
+            resultNameEl.classList.remove('rolling');
+            resultBadge.textContent = '恭喜（？）中签！';
+          }
+          rolling = false;
+          drawBtn.disabled = false;
+        }
+      }, 75);
+    }
+
+    function esc(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
